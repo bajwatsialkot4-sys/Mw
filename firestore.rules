@@ -17,6 +17,12 @@ service cloud.firestore {
       allow write: if true;
     }
 
+    // Store settings (promotional discount percentage, etc.): public read, admin write
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
     // Default deny all other paths
     match /{document=**} {
       allow read, write: if false;

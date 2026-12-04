@@ -2,21 +2,27 @@ import React from 'react';
 import { Truck, ShieldCheck, Sparkles, Clock } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/initialProducts';
 
-export const Banner: React.FC = () => {
+interface BannerProps {
+  discountPercentage: number;
+}
+
+export const Banner: React.FC<BannerProps> = ({ discountPercentage }) => {
   return (
     <div className="w-full">
       {/* Top Prominent Promotional Announcement Bar */}
-      <div className="bg-gradient-to-r from-[#68192C] via-[#8B263E] to-[#68192C] text-white py-2.5 px-4 border-b border-[#D4AF37]/60 shadow-sm relative overflow-hidden">
-        <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center relative z-10">
-          <Sparkles className="w-4 h-4 text-[#FFF3B0] animate-pulse shrink-0" />
-          <p className="text-xs sm:text-sm font-extrabold tracking-wide text-[#FFF3B0]">
-            Special Offer: Get 40% OFF on all products!
-          </p>
-          <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider bg-[#D4AF37] text-[#2D1B1E] px-2 py-0.5 rounded-full shadow-2xs">
-            Limited-Time Offer
-          </span>
+      {discountPercentage > 0 && (
+        <div className="bg-gradient-to-r from-[#68192C] via-[#8B263E] to-[#68192C] text-white py-2.5 px-4 border-b border-[#D4AF37]/60 shadow-sm relative overflow-hidden">
+          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-center relative z-10">
+            <Sparkles className="w-4 h-4 text-[#FFF3B0] animate-pulse shrink-0" />
+            <p className="text-xs sm:text-sm font-extrabold tracking-wide text-[#FFF3B0]">
+              Special Offer: Get {discountPercentage}% OFF on all products!
+            </p>
+            <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider bg-[#D4AF37] text-[#2D1B1E] px-2 py-0.5 rounded-full shadow-2xs">
+              Limited-Time Offer
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Existing Shipping & Trust Bar */}
       <div className="bg-gradient-to-r from-[#2A161A] via-[#3D1E24] to-[#2A161A] text-white text-xs sm:text-sm py-2 px-3 border-b border-[#D4AF37]/30 shadow-inner relative overflow-hidden">

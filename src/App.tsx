@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Product, CartItem, Order } from './types';
 import { INITIAL_PRODUCTS, BRAND_ASSETS } from './data/initialProducts';
-import { subscribeToOrders, subscribeToProducts } from './firebase';
+import { subscribeToOrders, subscribeToProducts, subscribeToDiscountPercentage, getLocalDiscountPercentage } from './firebase';
 import { Banner } from './components/Banner';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -21,6 +21,7 @@ export default function App() {
   // Products & Orders State (Synced in Real-time)
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [discountPercentage, setDiscountPercentage] = useState<number>(() => getLocalDiscountPercentage());
 
   // Navigation & Search
   const [activeTab, setActiveTab] = useState<'home' | 'shop'>('home');
@@ -96,9 +97,14 @@ export default function App() {
       setProducts(latestProducts);
     });
 
+    const unsubDiscount = subscribeToDiscountPercentage((latestDiscount) => {
+      setDiscountPercentage(latestDiscount);
+    });
+
     return () => {
       unsubOrders();
       unsubProducts();
+      unsubDiscount();
     };
   }, []);
 
@@ -251,7 +257,7 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#FCF9F9] text-[#2C2424]">
       {/* Top Shipping Banner */}
-      <Banner />
+      <Banner discountPercentage={discountPercentage} />
 
       {/* Main Header with Logo, Navigation & Instant Search */}
       <Header
@@ -278,6 +284,7 @@ export default function App() {
                 window.scrollTo({ top: 500, behavior: 'smooth' });
               }}
               featuredProduct={featuredProduct}
+              discountPercentage={discountPercentage}
               onQuickView={(p) => handleOpenProductModal(p)}
               onBuyNow={handleBuyNow}
             />
@@ -285,6 +292,7 @@ export default function App() {
             {/* Skincare Routine Showcase */}
             <BrandFeatures
               products={products}
+              discountPercentage={discountPercentage}
               onSelectProduct={(p) => handleOpenProductModal(p)}
               onAddToCart={handleAddToCart}
             />
@@ -371,6 +379,7 @@ export default function App() {
                 <ProductCard
                   key={product.id}
                   product={product}
+                  discountPercentage={discountPercentage}
                   onAddToCart={handleAddToCart}
                   onBuyNow={handleBuyNow}
                   onQuickView={(p) => handleOpenProductModal(p)}
@@ -437,6 +446,7 @@ export default function App() {
       {/* Modals & Drawers */}
       <ProductModal
         product={selectedProductModal}
+        discountPercentage={discountPercentage}
         onClose={handleCloseProductModal}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}
@@ -468,6 +478,7 @@ export default function App() {
         <AdminPanel
           orders={orders}
           products={products}
+          discountPercentage={discountPercentage}
           onClose={() => {
             setIsAdminOpen(false);
             if (window.location.pathname.startsWith('/admin')) {

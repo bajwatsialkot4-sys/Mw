@@ -5,6 +5,7 @@ import { Product } from '../types';
 interface HeroProps {
   onShopClick: () => void;
   featuredProduct: Product;
+  discountPercentage: number;
   onQuickView: (product: Product) => void;
   onBuyNow: (product: Product, quantity: number) => void;
 }
@@ -12,6 +13,7 @@ interface HeroProps {
 export const Hero: React.FC<HeroProps> = ({
   onShopClick,
   featuredProduct,
+  discountPercentage,
   onQuickView,
   onBuyNow,
 }) => {
@@ -128,9 +130,11 @@ export const Hero: React.FC<HeroProps> = ({
                     <Award className="w-3.5 h-3.5 text-[#D4AF37]" />
                     <span>Editor's Luxury Pick</span>
                   </div>
-                  <span className="bg-[#8B263E] text-white text-xs font-extrabold px-2.5 py-1 rounded-full shadow-md border border-[#D4AF37]/60">
-                    40% OFF
-                  </span>
+                  {discountPercentage > 0 && (
+                    <span className="bg-[#8B263E] text-white text-xs font-extrabold px-2.5 py-1 rounded-full shadow-md border border-[#D4AF37]/60">
+                      {discountPercentage}% OFF
+                    </span>
+                  )}
                 </div>
 
                 <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-[#FFF9F9]">
@@ -158,9 +162,11 @@ export const Hero: React.FC<HeroProps> = ({
                       <span className="text-xl font-bold font-serif-luxury text-[#2D1B1E]">
                         Rs. {featuredProduct.price.toLocaleString()}
                       </span>
-                      <span className="text-[10px] font-extrabold text-[#8B263E] bg-[#FFF0ED] border border-[#D4AF37]/40 px-2 py-0.5 rounded-full">
-                        40% OFF
-                      </span>
+                      {discountPercentage > 0 && (
+                        <span className="text-[10px] font-extrabold text-[#8B263E] bg-[#FFF0ED] border border-[#D4AF37]/40 px-2 py-0.5 rounded-full">
+                          {discountPercentage}% OFF
+                        </span>
+                      )}
                     </div>
                   </div>
 

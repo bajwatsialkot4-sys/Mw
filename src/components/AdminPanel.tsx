@@ -33,13 +33,15 @@ import {
   FileText,
   Check,
   MessageSquare,
-  Copy
+  Copy,
+  Tag
 } from 'lucide-react';
 import { Order, OrderStatus, Product } from '../types';
 import { BRAND_ASSETS, PAKISTAN_CITIES } from '../data/initialProducts';
 import { 
   updateOrderStatusInDb, 
-  saveProductsToDb 
+  saveProductsToDb,
+  saveDiscountPercentageToDb
 } from '../firebase';
 import { playOrderNotificationSound } from '../utils/audio';
 
@@ -59,12 +61,14 @@ const STATUS_COLORS: Record<OrderStatus, string> = {
 interface AdminPanelProps {
   orders: Order[];
   products: Product[];
+  discountPercentage: number;
   onClose: () => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   orders,
   products,
+  discountPercentage,
   onClose
 }) => {
   // Simple 10-Character Passcode Auth State with Persistent Local Session
@@ -112,10 +116,40 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     inStock: true,
   });
 
+  // Promotional Discount Control State
+  const [discountInput, setDiscountInput] = useState<string>(String(discountPercentage));
+  const [isSavingDiscount, setIsSavingDiscount] = useState(false);
+  const [discountSaveStatus, setDiscountSaveStatus] = useState<'idle' | 'saved' | 'local' | 'error'>('idle');
+
   // Sync products when external prop changes
   useEffect(() => {
     setInventoryList(products);
   }, [products]);
+
+  // Sync discount input when external Firebase setting changes
+  useEffect(() => {
+    setDiscountInput(String(discountPercentage));
+  }, [discountPercentage]);
+
+  const handleSaveDiscount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (discountInput.trim() === '') {
+      setDiscountSaveStatus('error');
+      return;
+    }
+    const parsed = Number(discountInput);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 99) {
+      setDiscountSaveStatus('error');
+      return;
+    }
+
+    setIsSavingDiscount(true);
+    setDiscountSaveStatus('idle');
+    const synced = await saveDiscountPercentageToDb(Math.round(parsed));
+    setIsSavingDiscount(false);
+    setDiscountSaveStatus(synced ? 'saved' : 'local');
+    setTimeout(() => setDiscountSaveStatus('idle'), 3500);
+  };
 
   // Audio & Visual notification when a new order arrives
   useEffect(() => {
@@ -953,6 +987,77 @@ File Generated on:     ${new Date().toISOString()}
             <p className="text-[10px] text-[#8C646B] mt-0.5">Average PKR per checkout</p>
           </div>
         </div>
+
+        {/* Storewide Promotional Discount Control (Saved in Firebase) */}
+        <form
+          onSubmit={handleSaveDiscount}
+          className="bg-white p-4 sm:p-5 rounded-2xl border border-[#F2D6D0] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FFF2F0] border border-[#F2D6D0] flex items-center justify-center shrink-0">
+              <Tag className="w-5 h-5 text-[#8B263E]" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-serif-luxury text-sm sm:text-base font-bold text-[#2D1B1E]">
+                  Storewide Discount Percentage
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-[#FFF2F0] text-[#8B263E] px-2 py-0.5 rounded-full border border-[#D4AF37]/40">
+                  Active: {discountPercentage > 0 ? `${discountPercentage}% OFF` : 'No Discount'}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#7A585F] mt-0.5">
+                Updates the homepage top banner and all product discount badges in real time (enter 0 to hide).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="relative flex items-center">
+              <input
+                type="number"
+                min={0}
+                max={99}
+                step={1}
+                value={discountInput}
+                onChange={(e) => {
+                  setDiscountInput(e.target.value);
+                  if (discountSaveStatus !== 'idle') setDiscountSaveStatus('idle');
+                }}
+                placeholder="e.g. 20, 25, 30, 40"
+                aria-label="Discount Percentage"
+                className="w-32 sm:w-36 pl-3 pr-8 py-2 bg-[#FFFDFD] border border-[#F2D6D0] rounded-xl text-xs sm:text-sm font-bold text-[#2D1B1E] focus:outline-hidden focus:border-[#D4AF37]"
+              />
+              <span className="absolute right-3 text-xs font-bold text-[#8C646B] pointer-events-none">%</span>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSavingDiscount}
+              className="py-2 px-4 rounded-xl bg-[#8B263E] hover:bg-[#A02C48] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5 text-[#FFF3B0]" />
+              <span>{isSavingDiscount ? 'Saving...' : 'Save / Update'}</span>
+            </button>
+
+            {discountSaveStatus === 'saved' && (
+              <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
+                <Check className="w-3.5 h-3.5" />
+                Saved to Firebase!
+              </span>
+            )}
+            {discountSaveStatus === 'local' && (
+              <span className="text-xs font-bold text-amber-700">
+                Saved locally (check Firestore rules for /settings)
+              </span>
+            )}
+            {discountSaveStatus === 'error' && (
+              <span className="text-xs font-bold text-red-600">
+                Enter 0–99
+              </span>
+            )}
+          </div>
+        </form>
 
         {/* Tab Navigation: Orders vs Inventory */}
         <div className="flex items-center justify-between border-b border-[#F2D6D0] pb-2">

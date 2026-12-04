@@ -191,6 +191,8 @@ export { app, db, auth, googleProvider };
 // Local fallback keys for zero-latency UI & offline resilience
 const LOCAL_STORAGE_ORDERS_KEY = 'mw_cosmetics_orders_v1';
 const LOCAL_STORAGE_PRODUCTS_KEY = 'mw_cosmetics_products_v1';
+const LOCAL_STORAGE_DISCOUNT_KEY = 'mw_cosmetics_discount_v1';
+const DEFAULT_DISCOUNT_PERCENTAGE = 40;
 
 // Seed initial orders if none exist locally
 const SAMPLE_INITIAL_ORDERS: Order[] = [
@@ -496,6 +498,104 @@ export const subscribeToProducts = (onProductsChanged: (products: Product[]) => 
   return () => {
     window.removeEventListener('storage', handleUpdate);
     window.removeEventListener('mw-products-updated', handleUpdate);
+    if (unsub) unsub();
+  };
+};
+
+/**
+ * Get locally cached discount percentage (defaults to 40)
+ */
+export const getLocalDiscountPercentage = (): number => {
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_DISCOUNT_KEY);
+    if (raw === null) return DEFAULT_DISCOUNT_PERCENTAGE;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 99) {
+      return DEFAULT_DISCOUNT_PERCENTAGE;
+    }
+    return parsed;
+  } catch {
+    return DEFAULT_DISCOUNT_PERCENTAGE;
+  }
+};
+
+/**
+ * Save storewide promotional discount percentage to Firestore & local cache
+ */
+export const saveDiscountPercentageToDb = async (discountPercentage: number): Promise<boolean> => {
+  const sanitized = Math.max(0, Math.min(99, Math.round(discountPercentage)));
+  try {
+    localStorage.setItem(LOCAL_STORAGE_DISCOUNT_KEY, String(sanitized));
+    window.dispatchEvent(new CustomEvent('mw-discount-updated'));
+  } catch (err) {
+    console.warn('[MW Cosmetics] Could not cache discount locally:', err);
+  }
+
+  if (db && isFirebaseConfigured()) {
+    try {
+      await setDoc(
+        doc(db, 'settings', 'promotions'),
+        {
+          discountPercentage: sanitized,
+          updatedAt: serverTimestamp(),
+          updatedAtIso: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+      console.log(`[Firestore] Discount percentage updated to ${sanitized}%`);
+      return true;
+    } catch (err) {
+      console.warn('[Firestore] Discount percentage cloud sync error:', err);
+      return false;
+    }
+  }
+
+  return true;
+};
+
+/**
+ * Subscribe to real-time promotional discount percentage from Firestore
+ */
+export const subscribeToDiscountPercentage = (
+  onDiscountChanged: (discountPercentage: number) => void
+): (() => void) => {
+  onDiscountChanged(getLocalDiscountPercentage());
+
+  const handleLocalUpdate = () => {
+    onDiscountChanged(getLocalDiscountPercentage());
+  };
+  window.addEventListener('storage', handleLocalUpdate);
+  window.addEventListener('mw-discount-updated', handleLocalUpdate);
+
+  let unsub: (() => void) | null = null;
+  if (db && isFirebaseConfigured()) {
+    try {
+      unsub = onSnapshot(
+        doc(db, 'settings', 'promotions'),
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            if (typeof data?.discountPercentage === 'number' && Number.isFinite(data.discountPercentage)) {
+              const sanitized = Math.max(0, Math.min(99, Math.round(data.discountPercentage)));
+              try {
+                localStorage.setItem(LOCAL_STORAGE_DISCOUNT_KEY, String(sanitized));
+              } catch {}
+              onDiscountChanged(sanitized);
+            }
+          }
+        },
+        (err) => {
+          console.warn('[Firestore] Discount subscription error:', err);
+        }
+      );
+    } catch (e) {
+      console.warn('[Firestore] Discount listener setup error:', e);
+    }
+  }
+
+  return () => {
+    window.removeEventListener('storage', handleLocalUpdate);
+    window.removeEventListener('mw-discount-updated', handleLocalUpdate);
     if (unsub) unsub();
   };
 };

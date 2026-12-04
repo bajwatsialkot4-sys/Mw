@@ -4,12 +4,14 @@ import { Product } from '../types';
 
 interface BrandFeaturesProps {
   products: Product[];
+  discountPercentage: number;
   onSelectProduct: (product: Product) => void;
   onAddToCart: (product: Product, quantity: number) => void;
 }
 
 export const BrandFeatures: React.FC<BrandFeaturesProps> = ({
   products,
+  discountPercentage,
   onSelectProduct,
   onAddToCart,
 }) => {
@@ -122,9 +124,11 @@ export const BrandFeatures: React.FC<BrandFeaturesProps> = ({
                         <span className="font-serif-luxury font-bold text-sm text-[#2C181C]">
                           Rs. {matchedProduct.price.toLocaleString()}
                         </span>
-                        <span className="text-[10px] font-extrabold text-white bg-[#8B263E] px-2 py-0.5 rounded-full border border-[#D4AF37]/40">
-                          40% OFF
-                        </span>
+                        {discountPercentage > 0 && (
+                          <span className="text-[10px] font-extrabold text-white bg-[#8B263E] px-2 py-0.5 rounded-full border border-[#D4AF37]/40">
+                            {discountPercentage}% OFF
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
